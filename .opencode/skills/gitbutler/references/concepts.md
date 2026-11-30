@@ -47,9 +47,12 @@ branch:
   `gitbutler/workspace`.
 - `but apply` while the target branch is checked out also switches to
   `gitbutler/workspace`, even for a single stack.
-- Unapplying, discarding, or deleting branches down to one stack checks that
-  stack's branch out again. Other ways of dropping to one stack, such as
-  squashing a whole branch into `@`, can leave `HEAD` on `gitbutler/workspace`.
+- Unapplying, discarding, deleting, uncommitting, squashing, moving commits or
+  branches, and `but pull` check the stack's branch out again whenever one stack
+  is left. That includes a single stack that `but apply` put on
+  `gitbutler/workspace`.
+- When the last stack leaves, whether removed, landed by `but pull`, or moved
+  onto a linked worktree's branch, `HEAD` moves to the target's local branch.
 
 Commands, IDs, and recipes are the same in both modes, so you do not need to
 track which mode the repository is in. The exception is edit mode
@@ -137,19 +140,19 @@ names its uncommitted area. `but discard` on that top branch removes the
 worktree when its checkout is clean; the branches below it discard and squash
 like stack branches. A worktree's branches count as applied: `but apply` on one
 changes nothing, and `but unapply` refuses it — remove the worktree instead. A
-bare path or `dir/` prefix names files in the checkout `but` runs from;
+path to a file or directory names changes in the checkout `but` runs from;
 `<worktree>:<path>` scopes a filename to that worktree from anywhere, and
 `@:<path>` to the main worktree. A worktree file ID or `<worktree>:@` works as a
 `but commit` change and a `but amend` or `but squash` source: the change lands
 on the target and leaves that worktree's uncommitted area. `but discard` on one
 discards it in that worktree, and isn't recorded in the oplog, so `but undo`
-can't bring it back. Without a target flag, worktree changes commit to the tip
-of the worktree's own branch; an explicit target commit or branch does not have
-to be the worktree's own. One operation reads from one worktree at a time — a
-selection mixing worktrees is refused. A worktree's branches are also targets:
-`but commit`, `but move`, and `but pick` with `-b <branch>` place the commit on
-that branch's tip, and `--below <checked-out-branch-id>` on the tip of the
-branch the worktree has checked out (`--above` it is refused — that is its
+can't bring it back. Without a target flag, worktree changes commit or amend to
+the tip of the worktree's own branch; an explicit target commit or branch does
+not have to be the worktree's own. One operation reads from one worktree at a
+time — a selection mixing worktrees is refused. A worktree's branches are also
+targets: `but commit`, `but move`, and `but pick` with `-b <branch>` place the
+commit on that branch's tip, and `--below <checked-out-branch-id>` on the tip of
+the branch the worktree has checked out (`--above` it is refused — that is its
 uncommitted area). `but branch new <name> --above <worktree-branch>` creates a
 branch that becomes the worktree's checked-out branch.
 `but move <branch> --above <branch>` moves an existing branch between a
@@ -164,12 +167,12 @@ lands in that worktree's uncommitted area, so `squash -t` names it by the
 worktree's area ID (`<id>:@`), not `@`; `but uncommit` infers it. IDs are the
 same whichever checkout `but` runs in, and `@` always means the main worktree's
 area. Only what a command falls back to when no location is named depends on it:
-run from inside a linked worktree, a bare `but commit` and `but diff`, and
-`but amend`/`but squash` with `-t` but no sources, take that worktree's changes,
-while `but commit --empty` and `but pick` without a target go on its branch, and
-a bare `but discard` discards that worktree's changes. `but absorb` and
-`but branch new` without `--above`/`--below` refuse there instead of acting on
-the main worktree, and every such default is refused in a worktree GitButler
+run from inside a linked worktree, a bare `but commit`, `but diff` and
+`but amend`, and `but squash` with `-t` but no sources, take that worktree's
+changes, while `but commit --empty` and `but pick` without a target go on its
+branch, and a bare `but discard` discards that worktree's changes. `but absorb`
+and `but branch new` without `--above`/`--below` refuse there instead of acting
+on the main worktree, and every such default is refused in a worktree GitButler
 doesn't manage (its `HEAD` is unusable).
 
 ## Parallel vs Stacked Branches
