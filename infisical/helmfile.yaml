@@ -8,7 +8,7 @@ releases:
     chart: ./manifests
   - name: infisical
     chart: infisical/infisical-standalone
-    version: 1.12.6
+    version: 1.12.7
     namespace: infisical2
     values:
       - values.yaml
