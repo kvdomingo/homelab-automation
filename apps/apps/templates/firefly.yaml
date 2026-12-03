@@ -250,7 +250,7 @@ spec:
         valuesObject:
           image:
             # renovate: datasource=docker depName=fireflyiii/data-importer
-            tag: version-2.3.7
+            tag: version-2.3.8
           trustedProxies: "**"
           fireflyiii:
             url: http://firefly-firefly-iii
