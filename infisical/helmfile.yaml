@@ -8,13 +8,13 @@ releases:
     chart: ./manifests
   - name: infisical
     chart: infisical/infisical-standalone
-    version: 1.12.9
+    version: 1.12.10
     namespace: infisical2
     values:
       - values.yaml
   - name: infisical-operator
     chart: infisical/secrets-operator
-    version: 0.11.19
+    version: 0.11.20
     namespace: infisical2
     values:
       - operator-values.yaml
