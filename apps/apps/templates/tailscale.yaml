@@ -14,7 +14,7 @@ spec:
       path: infisical-secrets/tailscale
     - repoURL: https://pkgs.tailscale.com/helmcharts
       chart: tailscale-operator
-      targetRevision: 1.104.7
+      targetRevision: 1.106.3
       helm:
         releaseName: tailscale
         valuesObject:
