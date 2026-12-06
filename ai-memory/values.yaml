@@ -68,7 +68,8 @@ ingress:
     gethomepage.dev/name: "AI Memory"
     gethomepage.dev/group: "AI"
     gethomepage.dev/icon: ""
-    gethomepage.dev/ping: "https://memory.lab.kvd.studio/web/health"
+    gethomepage.dev/href: "https://memory.lab.kvd.studio/web/"
+    gethomepage.dev/ping: "https://memory.lab.kvd.studio/healthz"
   hosts:
     - host: memory.lab.kvd.studio
       paths:
