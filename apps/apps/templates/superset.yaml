@@ -14,7 +14,7 @@ spec:
       path: infisical-secrets/superset
     - repoURL: https://apache.github.io/superset
       chart: superset
-      targetRevision: 0.22.8
+      targetRevision: 0.23.0
       helm:
         releaseName: superset
         valuesObject:
