@@ -6,8 +6,8 @@
       `{{- if not .Values.disableKyverno }}`, chart `kyverno` from
       `https://kyverno.github.io/kyverno/` at `3.10.0`, namespace `kyverno`,
       `admissionController.replicas: 3`, the background and cleanup RBAC from
-      design.md, sync options `CreateNamespace=true` and
-      `ServerSideApply=true`; verify `helm template core/apps` renders it and
+      design.md, sync options `CreateNamespace=true` and `ServerSideApply=true`;
+      verify `helm template core/apps` renders it and
       `helm template kyverno --repo https://kyverno.github.io/kyverno --version 3.10.0 -f <its valuesObject>`
       succeeds
 
@@ -59,8 +59,8 @@
 
 ## 3. Rollout and verification
 
-- [ ] 3.1 Land the branch on `main` (after approval); verify the `kyverno`
-      and `kyverno-policies` Applications are Synced and Healthy,
+- [ ] 3.1 Land the branch on `main` (after approval); verify the `kyverno` and
+      `kyverno-policies` Applications are Synced and Healthy,
       `kubectl -n kyverno get deploy` shows all four controllers ready, and
       `kubectl get netpol -A -l generate.kyverno.io/policy-name=default-deny-cross-namespace`
       lists every non-excluded namespace and none of the excluded ones
@@ -79,10 +79,10 @@
       `kubectl get pods -A --field-selector=status.phase=Failed` returns
       nothing, including the evicted `tandoor` pod
 - [ ] 3.7 Verify history defaults: `renovate/renovate` and
-      `firefly/firefly-firefly-iii-cronjob` keep `successfulJobsHistoryLimit: 3`;
-      a Deployment that leaves `revisionHistoryLimit` unset now shows `5`;
-      `primerdriver/primerdriver` Rollout shows `5`; all ArgoCD Applications
-      stay Synced
+      `firefly/firefly-firefly-iii-cronjob` keep
+      `successfulJobsHistoryLimit: 3`; a Deployment that leaves
+      `revisionHistoryLimit` unset now shows `5`; `primerdriver/primerdriver`
+      Rollout shows `5`; all ArgoCD Applications stay Synced
 
 ## Workflow follow-up
 

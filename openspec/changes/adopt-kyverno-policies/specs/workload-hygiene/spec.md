@@ -24,8 +24,8 @@ namespace. Evicted pods are in phase `Failed` and are included.
 
 ### Requirement: CronJobs keep five successful Jobs by default
 
-A CronJob that does not set `successfulJobsHistoryLimit` SHALL get `5`. A CronJob
-that sets it, to any value, SHALL keep its own value.
+A CronJob that does not set `successfulJobsHistoryLimit` SHALL get `5`. A
+CronJob that sets it, to any value, SHALL keep its own value.
 
 #### Scenario: CronJob without the field
 
