@@ -24,8 +24,10 @@ namespace. Evicted pods are in phase `Failed` and are included.
 
 ### Requirement: CronJobs keep five successful Jobs by default
 
-A CronJob that does not set `successfulJobsHistoryLimit` SHALL get `5`. A
-CronJob that sets it, to any value, SHALL keep its own value.
+A CronJob applied from Git (client-side or server-side apply) that does not set
+`successfulJobsHistoryLimit` SHALL get `5`. A CronJob that sets it, to any
+value, SHALL keep its own value. A CronJob written with no applied config (Helm
+CLI, operators) SHALL be left alone.
 
 #### Scenario: CronJob without the field
 
@@ -39,13 +41,22 @@ CronJob that sets it, to any value, SHALL keep its own value.
 
 ### Requirement: Workloads keep five revisions by default
 
-A Deployment, StatefulSet, DaemonSet or Argo Rollout that does not set
-`revisionHistoryLimit` SHALL get `5`. One that sets it SHALL keep its own value.
+A Deployment, StatefulSet, DaemonSet or Argo Rollout applied from Git that does
+not set `revisionHistoryLimit` SHALL get `5`. One that sets it SHALL keep its
+own value. A Deployment, StatefulSet or DaemonSet written with no applied config
+(Helm CLI, operators) SHALL be left alone. A Rollout without the field always
+gets `5`, because the Rollout CRD has no default.
 
 #### Scenario: Deployment without the field
 
 - **WHEN** a Deployment is applied without `revisionHistoryLimit`
 - **THEN** the live Deployment has `revisionHistoryLimit: 5`
+
+#### Scenario: Operator-managed workload
+
+- **WHEN** an operator writes a StatefulSet with no last-applied annotation and
+  no `Apply` field manager
+- **THEN** Kyverno does not change its `revisionHistoryLimit`
 
 #### Scenario: Chart that sets the field
 
@@ -55,13 +66,14 @@ A Deployment, StatefulSet, DaemonSet or Argo Rollout that does not set
 ### Requirement: Defaults apply to existing resources
 
 The history-limit defaults SHALL also apply to resources that existed before the
-policy, with no change to those resources in the repo.
+policy, on their next create or update, with no change to those resources in
+the repo.
 
 #### Scenario: Existing Deployment is updated
 
-- **WHEN** the policy is installed and an existing Deployment leaves
-  `revisionHistoryLimit` unset
-- **THEN** its live `revisionHistoryLimit` becomes `5` without a pod restart
+- **WHEN** the policy is installed and an existing Deployment that leaves
+  `revisionHistoryLimit` unset is next synced or restarted
+- **THEN** its live `revisionHistoryLimit` becomes `5`
 
 ### Requirement: History defaults never block deploys
 

@@ -1,0 +1,43 @@
+apiVersion: policies.kyverno.io/v1
+kind: GeneratingPolicy
+metadata:
+  name: default-deny-cross-namespace
+spec:
+  evaluation:
+    synchronize:
+      enabled: true
+    generateExisting:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [namespaces]
+    excludeResourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: ["*"]
+        resources: [namespaces]
+        resourceNames: {{ toJson .Values.excludedNamespaces }}
+  generate:
+    # kube-router matches ipBlock by address, so pod IPs must be carved out.
+    - expression: >-
+        generator.Apply(object.metadata.name, [{
+          "apiVersion": dyn("networking.k8s.io/v1"),
+          "kind": dyn("NetworkPolicy"),
+          "metadata": dyn({"name": "default-deny-cross-namespace"}),
+          "spec": dyn({
+            "podSelector": dyn({}),
+            "policyTypes": dyn(["Ingress"]),
+            "ingress": dyn([{"from": dyn([
+              dyn({"podSelector": dyn({})}),
+              dyn({"namespaceSelector": dyn({"matchExpressions": dyn([dyn({
+                "key": dyn("kubernetes.io/metadata.name"),
+                "operator": dyn("In"),
+                "values": dyn({{ toJson .Values.trustedNamespaces }})
+              })])})}),
+              dyn({"ipBlock": dyn({"cidr": dyn("0.0.0.0/0"), "except": dyn([{{ .Values.podCIDR | quote }}])})})
+            ])}])
+          })
+        }])

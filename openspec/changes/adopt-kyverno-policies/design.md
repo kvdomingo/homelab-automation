@@ -18,6 +18,10 @@
   and `terraform/modules/tunnels/main.tf`: only cloudflared (`cloudflare`) →
   `banyuhay-app`/`banyuhay-api` (`banyuhay`). Every other path goes through
   Traefik via `*.lab.kvd.studio`.
+- Kyverno 1.20 (chart 3.10.0) no longer runs the legacy `kyverno.io`
+  `ClusterPolicy` and `ClusterCleanupPolicy`; its CLI refuses them. Policies
+  use the CEL types in `policies.kyverno.io/v1`: `GeneratingPolicy`,
+  `MutatingPolicy`, `DeletingPolicy`.
 - The API server fills in defaults before mutating webhooks run:
   `successfulJobsHistoryLimit: 3` on CronJobs, `revisionHistoryLimit: 10` on
   Deployments, StatefulSets and DaemonSets. Argo Rollouts have no API default
@@ -51,12 +55,12 @@
 
 ### Kyverno generates the per-namespace policy
 
-A Kyverno `ClusterPolicy` with a `generate` rule matches `Namespace` objects and
-creates `default-deny-cross-namespace` in each one. With `synchronize: true`,
-Kyverno restores the policy if it is changed or deleted. With
-`generate.generateExisting: true`, it also covers namespaces that already exist.
-`generateExisting` belongs under the rule; the spec-level field is deprecated in
-1.20.
+A Kyverno `GeneratingPolicy` matches `Namespace` CREATE and UPDATE and calls
+`generator.Apply` to create `default-deny-cross-namespace` in each one. With
+`evaluation.synchronize.enabled`, Kyverno restores the policy if it is changed
+or deleted. With `evaluation.generateExisting.enabled`, it also covers
+namespaces that already exist. Excluded namespaces are listed in
+`matchConstraints.excludeResourceRules[].resourceNames`.
 
 Alternatives:
 
@@ -71,13 +75,10 @@ The reports controller writes PolicyReports. RBAC:
 
 - Background controller: the chart's default ClusterRole already grants create,
   update, patch and delete on `networking.k8s.io/networkpolicies`
-  (`backgroundController.rbac.coreClusterRole.extraResources`). Add `get`,
-  `list`, `watch`, `update` and `patch` on `apps` `deployments`,
-  `statefulsets`, `daemonsets`, `batch` `cronjobs` and `argoproj.io`
-  `rollouts` in `backgroundController.rbac.clusterRole.extraResources`, for
-  mutate-existing.
+  (`backgroundController.rbac.coreClusterRole.extraResources`). Nothing to add:
+  the history-limit mutation runs at admission only.
 - Cleanup controller: `cleanupController.rbac.clusterRole.extraResources` is
-  empty by default. Add `list`, `watch` and `delete` on `pods`.
+  empty by default. Add `get`, `list`, `watch` and `delete` on `pods`.
 
 ### Ingress-only policy with three allow sources
 
@@ -137,10 +138,10 @@ be applied.
 
 ### Dead pods are removed by an hourly cleanup policy
 
-A `ClusterCleanupPolicy` (`kyverno.io/v2`) named `delete-failed-pods` runs on
-`0 * * * *` and deletes pods whose `{{ target.status.phase }}` is `Failed` or
-`Unknown`. Eviction sets phase `Failed`, so no `reason` check is needed. Running
-hourly leaves time to read logs from a failed pod.
+A `DeletingPolicy` named `delete-failed-pods` runs on `0 * * * *` and deletes
+pods matching the CEL condition `object.status.phase in ['Failed', 'Unknown']`.
+Eviction sets phase `Failed`, so no `reason` check is needed. Running hourly
+leaves time to read logs from a failed pod.
 
 Alternative: the `cleanup.kyverno.io/ttl` label. It needs every pod to carry
 the label, so it does not work cluster-wide.
@@ -148,49 +149,46 @@ the label, so it does not work cluster-wide.
 ### History limits are defaulted only when unset
 
 The defaulted value is indistinguishable from an explicit one by value alone:
-the webhook sees `3` or `10` either way. `metadata.managedFields` tells them
-apart. A field set by a client (ArgoCD, Helm, kubectl) has an owner there. A
-field filled in by API defaulting has none. Each mutation has a precondition
-that no `managedFields` entry owns the field:
+the webhook sees `3` or `10` either way. `metadata.managedFields` does not help
+for update-style writes: a server-side dry run of `kubectl create deploy`
+(field unset) and of client-side apply both show `f:revisionHistoryLimit`
+owned, because defaulting runs before field ownership is recorded. Only the
+applied config records what Git set:
 
-```yaml
-preconditions:
-  all:
-    - key: >-
-        {{ request.object.metadata.managedFields[].fieldsV1."f:spec"."f:successfulJobsHistoryLimit" | length(@) }}
-      operator: Equals
-      value: 0
-```
+- Client-side apply (ArgoCD's default) writes the
+  `kubectl.kubernetes.io/last-applied-configuration` annotation, which holds the
+  Git manifest.
+- Server-side apply records `operation: Apply` managedFields entries, which own
+  only the fields in the applied manifest (verified by server-side dry run).
 
-This assumes the API server records the request's `managedFields` before
-mutating admission runs (unverified). Task 2.6 tests it. Fallback, if it does
-not hold: treat the API default (`3`, `10`) as unset, and add an ArgoCD
-`ignoreDifferences` for the two fields in `argocd/values.yaml` so explicit
-values in Git do not cause a sync loop.
+`MutatingPolicy` `default-history-limits` matches CronJobs, Deployments,
+StatefulSets, DaemonSets and Rollouts on CREATE and UPDATE. A JSONPatch sets the
+field to the `historyLimits` value when:
 
-Policy `default-history-limits`:
+- the object has applied config (the annotation or an `Apply` entry), and
+- neither the annotation nor an `Apply` entry contains the field.
 
-- Rules for CronJob (`successfulJobsHistoryLimit`) and for Deployment,
-  StatefulSet and DaemonSet (`revisionHistoryLimit`), with the precondition
-  above.
-- Rule for Argo `Rollout`: no precondition, an add-if-absent anchor
-  `+(revisionHistoryLimit): 5`, since the CRD has no default.
-- Each rule mutates at admission. Each also has a mutate-existing twin with
-  `targets` pointing at the trigger and `mutateExistingOnPolicyUpdate: true`,
-  so existing resources get the defaults when the policy is installed.
-  `mutateExistingOnPolicyUpdate` goes under the rule; the spec-level field is
-  deprecated in 1.20. In the twin, the precondition reads
-  `target.metadata.managedFields`.
-- `failurePolicy: Ignore`. Missing a default is harmless; blocking a deploy is
-  not.
-- Values are `5`, from `values.yaml` (`historyLimits`).
+Rollouts have no API default, so a Rollout without the field always gets it.
+
+Workloads with no applied config (installed by the Helm CLI or written by an
+operator, 22 today in `argocd`, `infisical2`, `kube-system`, `longhorn-system`,
+`traefik`, `monitoring` and `plane`) are left alone. Their explicit values
+cannot be told apart from defaults, and an operator would fight the mutation on
+every reconcile.
+
+`failurePolicy: Ignore`: missing a default is harmless; blocking a deploy is
+not.
+
+No `mutateExisting`. In 1.20, a mutate-existing policy whose trigger and target
+are the same kind mutates all objects of that kind on every trigger, and the
+CEL `object` is then the trigger, not the target. Existing resources get the
+default on their next write (ArgoCD sync, Renovate bump, restart) instead.
 
 Changing `revisionHistoryLimit` does not touch the pod template, so it does not
 roll pods. The Deployment controller trims extra ReplicaSets on its next sync.
 
 ArgoCD: fields absent from Git are not compared, so a Kyverno-set default does
-not show as a diff. Fields set in Git are never mutated, because of the
-precondition.
+not show as a diff. Fields set in Git are never mutated.
 
 ### Chart layout and ArgoCD wiring
 
@@ -208,8 +206,6 @@ precondition.
   5, exponential backoff). Both apps land in one merge, so the policies app's
   first sync can run before the Kyverno CRDs and webhooks exist. The retry
   covers that window.
-- Kyverno variables in the policy (`{{request.object.metadata.name}}`) must be
-  escaped from Helm: `{{ "{{request.object.metadata.name}}" }}`.
 
 ## Risks / Trade-offs
 
@@ -224,7 +220,8 @@ precondition.
   policy uses `failurePolicy: Ignore`, so workload deploys are never blocked.
 - The cleanup policy deletes a failed pod before anyone reads its logs → Logs
   stay in Loki (`monitoring`), and the pod stays for up to an hour.
-- The `managedFields` assumption does not hold → Use the fallback above.
+- Workloads with no applied config keep the API default (10) → They are infra
+  installed outside ArgoCD; set their limits in their own Helm values if needed.
 - Tailscale operator proxies (none exist today) would run in `tailscale` and
   proxy into other namespaces → Add an `allow:` entry when one is created.
 - Allow entries are namespace-wide, not per port → This is enough for a homelab.
@@ -243,6 +240,6 @@ precondition.
    evicted `tandoor` pod is gone within the hour.
 
 Rollback: set `disableKyvernoPolicies: true` in `core/apps/values.yaml`. ArgoCD
-prunes the policies, and Kyverno deletes the resources it generated with
-`synchronize: true` (unverified for 1.20; if they remain, they can be removed by
-the `generate.kyverno.io/policy-name` label).
+prunes the policies, and Kyverno deletes the resources it generated, because
+`orphanDownstreamOnPolicyDelete` defaults to false (unverified on this cluster;
+if they remain, delete the `default-deny-cross-namespace` NetworkPolicies).

@@ -17,7 +17,7 @@ per Deployment.
 - Add Kyverno, a policy engine, as a core app with its admission, background,
   reports and cleanup controllers.
 - Add an in-house `kyverno-policies` chart that holds every Kyverno policy:
-  - A `ClusterPolicy` that generates a `default-deny-cross-namespace`
+  - A `GeneratingPolicy` that generates a `default-deny-cross-namespace`
     NetworkPolicy in every namespace, existing and new, except a small infra
     exclusion list. The policy allows ingress from the same namespace, from
     shared infra namespaces (`traefik`, `monitoring`, `kube-system`) and from
@@ -27,12 +27,15 @@ per Deployment.
     list is the only place cross-namespace traffic is allowed. Seed entry:
     `cloudflare` → `banyuhay`, because the Cloudflare tunnel's connector
     (cloudflared) reaches banyuhay's services directly.
-  - A `ClusterCleanupPolicy` that deletes pods in phase `Failed` (including
+  - A `DeletingPolicy` that deletes pods in phase `Failed` (including
     evicted pods) or `Unknown` every hour.
-  - A `ClusterPolicy` that sets `successfulJobsHistoryLimit: 5` on CronJobs and
-    `revisionHistoryLimit: 5` on Deployments, StatefulSets, DaemonSets and Argo
-    Rollouts when the resource does not set the field. It also applies to
-    existing resources.
+  - A `MutatingPolicy` that sets `successfulJobsHistoryLimit: 5` on CronJobs
+    and `revisionHistoryLimit: 5` on Deployments, StatefulSets, DaemonSets and
+    Argo Rollouts when Git does not set the field. Existing resources get the
+    default on their next create or update.
+  - All three are Kyverno's CEL policy types (`policies.kyverno.io/v1`).
+    Kyverno 1.20 no longer runs the legacy `kyverno.io` ClusterPolicy and
+    ClusterCleanupPolicy.
 - **BREAKING**: pod-to-pod traffic between app namespaces that is not in the
   `allow:` list stops working. A live scan of ConfigMaps, Secrets, pod env and
   the tunnel config found only the cloudflared → banyuhay path.
@@ -58,8 +61,9 @@ None.
 - New: `core/apps/templates/kyverno.yaml`,
   `core/apps/templates/kyverno-policies.yaml`, `kyverno-policies/` chart.
 - Cluster: new `kyverno` namespace, Kyverno CRDs and webhooks. Generated
-  NetworkPolicies in about 45 namespaces. Kyverno patches the history limits of
-  existing workloads that leave them unset. This does not restart pods.
+  NetworkPolicies in about 45 namespaces. Kyverno sets the history limits of
+  workloads that leave them unset when they are next written. This does not
+  restart pods.
 - `AGENTS.md`: document the `allow:` list and the history-limit defaults.
 - Egress is not restricted. Traffic through Traefik (`*.lab.kvd.studio`) keeps
   working, because Traefik's namespace is trusted.

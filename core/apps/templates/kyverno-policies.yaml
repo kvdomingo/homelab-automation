@@ -1,0 +1,32 @@
+{{- if not .Values.disableKyvernoPolicies }}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kyverno-policies
+  namespace: {{ include "apps.argocdNamespace" . | quote }}
+  finalizers:
+    {{- include "apps.finalizers" . | nindent 4 }}
+spec:
+  project: {{ .Values.project }}
+  source:
+    repoURL: https://github.com/kvdomingo/homelab-automation.git
+    targetRevision: main
+    path: kyverno-policies
+  destination:
+    server: {{ .Values.destination.server }}
+    namespace: kyverno
+  syncPolicy:
+    syncOptions:
+      - ServerSideApply=true
+      - SkipDryRunOnMissingResource=true
+    automated:
+      selfHeal: true
+      prune: true
+    # Lands with the kyverno app, so the first syncs can run before its CRDs exist.
+    retry:
+      limit: 5
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 5m
+{{- end }}

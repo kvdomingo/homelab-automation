@@ -1,0 +1,52 @@
+apiVersion: policies.kyverno.io/v1
+kind: MutatingPolicy
+metadata:
+  name: default-history-limits
+spec:
+  failurePolicy: Ignore
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [batch]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [cronjobs]
+      - apiGroups: [apps]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [deployments, statefulsets, daemonsets]
+      - apiGroups: [argoproj.io]
+        apiVersions: [v1alpha1]
+        operations: [CREATE, UPDATE]
+        resources: [rollouts]
+  variables:
+    - name: field
+      expression: >-
+        object.kind == 'CronJob' ? 'successfulJobsHistoryLimit' : 'revisionHistoryLimit'
+    - name: limit
+      expression: >-
+        object.kind == 'CronJob' ? {{ .Values.historyLimits.successfulJobs }} : {{ .Values.historyLimits.revisions }}
+    # API defaulting fills these fields before admission, so only the applied
+    # config (last-applied annotation or an Apply managedFields entry) says
+    # whether Git set them. Objects with neither are left alone.
+    - name: lastApplied
+      expression: >-
+        object.metadata.?annotations[?'kubectl.kubernetes.io/last-applied-configuration'].orValue('')
+    - name: applyEntries
+      expression: >-
+        object.metadata.?managedFields.orValue([]).filter(m, m.operation == 'Apply')
+    - name: setInGit
+      expression: >-
+        variables.lastApplied.contains('"' + variables.field + '":') ||
+        variables.applyEntries.exists(m, 'f:' + variables.field in m.?fieldsV1[?'f:spec'].orValue({}))
+    - name: unset
+      expression: >-
+        object.kind == 'Rollout'
+          ? !(variables.field in object.spec)
+          : (variables.lastApplied != '' || size(variables.applyEntries) > 0) && !variables.setInGit
+  mutations:
+    - patchType: JSONPatch
+      jsonPatch:
+        expression: >-
+          variables.unset && object.spec[?variables.field].orValue(-1) != variables.limit
+            ? [JSONPatch{op: "add", path: "/spec/" + variables.field, value: variables.limit}]
+            : []
