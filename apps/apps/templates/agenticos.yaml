@@ -14,7 +14,7 @@ spec:
       path: infisical-secrets/agenticos
     - repoURL: https://valkey.io/valkey-helm/
       chart: valkey
-      targetRevision: 1.1.0
+      targetRevision: 1.1.1
       helm:
         releaseName: agenticos-valkey
     - repoURL: https://github.com/vstorm-co/agenticos.git
