@@ -14,7 +14,7 @@ spec:
       path: infisical-secrets/lakefs
     - repoURL: https://charts.lakefs.io
       chart: lakefs
-      targetRevision: 1.16.4
+      targetRevision: 1.16.5
       helm:
         releaseName: lakefs
         valuesObject:
