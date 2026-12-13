@@ -61,7 +61,7 @@ spec:
                 name: {{ include "umami.fullname" . }}-configmap
       initContainers:
         - name: {{ .Chart.Name }}-init-wait-db
-          image: ghcr.io/kvdomingo/postgresql-pig:18@sha256:4956abcdcd70a87115f1844010b86c47ab33677a2cc61ca7d52044b299cdb4ea
+          image: ghcr.io/kvdomingo/postgresql-pig:18@sha256:72d6bc2f1840ff1d12a963938090606cfd91b09e343f5ea63a6e11e1e82fd298
           imagePullPolicy: Always
           command:
             - /bin/sh
