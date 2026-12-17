@@ -6,6 +6,6 @@ releases:
   - name: argocd
     namespace: argocd
     chart: argo/argo-cd
-    version: 10.20.10
+    version: 10.20.11
     values:
       - values.yaml
