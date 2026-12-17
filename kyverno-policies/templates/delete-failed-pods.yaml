@@ -1,0 +1,14 @@
+apiVersion: policies.kyverno.io/v1
+kind: DeletingPolicy
+metadata:
+  name: delete-failed-pods
+spec:
+  schedule: "0 * * * *"
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        resources: [pods]
+  conditions:
+    - name: failed-or-unknown
+      expression: object.status.phase in ['Failed', 'Unknown']

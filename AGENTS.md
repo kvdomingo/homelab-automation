@@ -90,13 +90,24 @@ Never apply changes by hand (`kubectl apply`, `helm upgrade`, `scp`). Push to
   changes.
 - Commits: `type(scope): summary`, where scope is the app name (e.g.
   `feat(litellm): add chart`).
+- Pods cannot receive traffic from other app namespaces. Kyverno generates a
+  `default-deny-cross-namespace` NetworkPolicy in every namespace except the
+  infra ones listed in `kyverno-policies/values.yaml`. Same-namespace traffic,
+  Traefik, `monitoring`, `kube-system` and non-pod sources stay allowed. Add a
+  needed cross-namespace path to `allow:` in that file.
+- CronJob `successfulJobsHistoryLimit` and workload `revisionHistoryLimit`
+  default to 5 when Git leaves them unset. Kyverno policies are the CEL types in
+  `policies.kyverno.io` (Kyverno 1.20 no longer runs `kyverno.io`
+  ClusterPolicies).
 
 ## Adding an app
 
 1. Create the chart in `<app>/`, or use a vendor chart.
 2. If the app needs secrets, add `infisical-secrets/<app>/secret.yaml`.
 3. Add `apps/apps/templates/<app>.yaml`, modeled on an existing app.
-4. To give the app a Cloudflare DNS record, add it to the subdomain lists in
+4. If the app must be reached from another namespace other than through
+   Traefik, add it to `allow:` in `kyverno-policies/values.yaml`.
+5. To give the app a Cloudflare DNS record, add it to the subdomain lists in
    `terraform/terragrunt.stack.hcl`.
 
 ## Running locally

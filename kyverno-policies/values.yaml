@@ -1,0 +1,26 @@
+podCIDR: 10.42.0.0/16
+
+trustedNamespaces:
+  - kube-system
+  - traefik
+  - monitoring
+
+excludedNamespaces:
+  - kube-system
+  - kube-public
+  - kube-node-lease
+  - kyverno
+  - argocd
+  - cert-manager
+  - longhorn-system
+  - monitoring
+  - traefik
+
+# Cross-namespace ingress exceptions: target namespace -> source namespaces.
+allow:
+  banyuhay:
+    - cloudflare
+
+historyLimits:
+  successfulJobs: 5
+  revisions: 5
