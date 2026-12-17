@@ -36,6 +36,12 @@ entryPoints:
     address: ":5432"
   pgpool:
     address: ":6543"
+  smb:
+    address: ":445"
+  nfs:
+    address: ":2049"
+  nfs-legacy:
+    address: ":111"
 
 providers:
   docker:

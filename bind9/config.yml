@@ -3,7 +3,7 @@ x-common-http-router: &common-http-router
     - https
   middlewares:
     - secured
-  tls: { }
+  tls: {}
 
 http:
   routers:
@@ -301,6 +301,18 @@ tcp:
       loadBalancer:
         servers:
           - address: "10.10.10.103:6543"
+    smb:
+      loadBalancer:
+        servers:
+          - address: "10.10.10.100:445"
+    nfs:
+      loadBalancer:
+        servers:
+          - address: "10.10.10.100:2049"
+    nfs-legacy:
+      loadBalancer:
+        servers:
+          - address: "10.10.10.100:111"
 
   routers:
     wings:
@@ -324,6 +336,27 @@ tcp:
         - pgpool
       tls:
         options: postgres
+    smb:
+      rule: "HostSNI(`smb.lab.kvd.studio`)"
+      service: smb
+      entryPoints:
+        - smb
+      tls:
+        passthrough: true
+    nfs:
+      rule: "HostSNI(`nfs.lab.kvd.studio`)"
+      service: nfs
+      entryPoints:
+        - nfs
+      tls:
+        passthrough: true
+    nfs-legacy:
+      rule: "HostSNI(`nfs-legacy.lab.kvd.studio`)"
+      service: nfs-legacy
+      entryPoints:
+        - nfs-legacy
+      tls:
+        passthrough: true
 
 tls:
   options:
