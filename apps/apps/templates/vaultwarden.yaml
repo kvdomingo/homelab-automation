@@ -35,6 +35,14 @@ spec:
           podDisruptionBudget:
             enabled: true
             minAvailable: 1
+          affinity:
+            nodeAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                nodeSelectorTerms:
+                  - matchExpressions:
+                      - key: kubernetes.io/arch
+                        operator: NotIn
+                        values: [ arm64, arm ]
           webVaultEnabled: true
           storage:
             data:
