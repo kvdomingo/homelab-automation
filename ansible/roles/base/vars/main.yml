@@ -73,7 +73,9 @@ base_system_packages:
   - net-tools
   - nmap
   - pass
+  - pbzip2
   - pgcli
+  - pigz
   - portaudio19-dev
   - powertop
   - pv
@@ -97,6 +99,7 @@ base_system_packages:
   - zlib1g-dev
   - zsh
   - zsh-syntax-highlighting
+  - zstd
 base_brew_taps:
   - treeverse/lakefs
 base_brew_packages:
