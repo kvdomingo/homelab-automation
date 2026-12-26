@@ -22,8 +22,8 @@
   changed_when: false
 
 - name: Install/update global Python packages
-  ansible.builtin.pip:
-    requirements: "{{ USER_HOME }}/requirements.txt"
+  ansible.builtin.command:
+    cmd: "mise exec -- pip install -U -r {{ USER_HOME }}/requirements.txt"
 
 - name: Install/update global Node.js packages
   loop: "{{ mise_global_node_packages }}"

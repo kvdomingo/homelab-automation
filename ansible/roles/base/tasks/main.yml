@@ -21,12 +21,16 @@
       ansible.builtin.command:
         chdir: "{{ USER_HOME }}/Downloads"
         cmd: ./install-homebrew.sh
+      environment:
+        NONINTERACTIVE: "1"
+        CI: "1"
       changed_when: false
 
 - name: Add Homebrew taps
   community.general.homebrew_tap:
     name: "{{ base_brew_taps }}"
-  state: present
+    state: present
+    trust: true
 
 - name: Install Homebrew packages
   community.general.homebrew:

@@ -19,7 +19,3 @@
 - name: Install kubens/kubectx
   ansible.builtin.command: krew install ctx ns
   changed_when: false
-
-- name: Install Helm diff
-  ansible.builtin.command: helm plugin install https://github.com/databus23/helm-diff --verify=false
-  changed_when: false

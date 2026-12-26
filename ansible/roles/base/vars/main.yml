@@ -102,7 +102,10 @@ base_system_packages:
   - zstd
 base_brew_taps:
   - treeverse/lakefs
+  - argoproj/tap
+  - akitaonrails/tap
 base_brew_packages:
+  - akitaonrails/tap/ai-memory
   - argoproj/tap/kubectl-argo-rollouts
   - git-xet
   - lakefs

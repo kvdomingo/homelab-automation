@@ -1,4 +1,5 @@
 [tools]
+ansible = "15"
 argocd = "latest"
 helm = "latest"
 helmfile = { version = "latest", workflow = "releaser.yaml" }
